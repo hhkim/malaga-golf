@@ -72,10 +72,10 @@ export default function MapView(p: Props) {
   const refit = () => {
     if (!map.current) return
     setMoved(false)
-    if (p.mode === 'course') return fitPts(holes.flatMap((h) => [...h.line, ...h.green]), 38, [30, 34, 30, 34])
+    if (p.mode === 'course') return fitPts(holes.flatMap((h) => [...h.line, ...h.green]), 38, [26, 26, 80, 26])
     const h = holes[p.hole - 1]
-    if (p.guide) return fitPts([p.guide.tee, ...(p.guide.path ?? []), p.guide.from ?? holes[(p.hole + 16) % 18].gc], bearing(h.line[0], h.gc), [70, 70, 70, 70])
-    fitPts([...h.line, ...h.green, ...h.tees.map((t) => t.c)], bearing(h.line[0], h.gc), [60, 30, 34, 30])
+    if (p.guide) return fitPts([p.guide.tee, ...(p.guide.path ?? []), p.guide.from ?? holes[(p.hole + 16) % 18].gc], bearing(h.line[0], h.gc), [60, 60, 90, 60])
+    fitPts([...h.line, ...h.green, ...h.tees.map((t) => t.c)], bearing(h.line[0], h.gc), [56, 24, 66, 24])
   }
   useEffect(() => { if (ready && p.visible) { map.current!.resize(); requestAnimationFrame(refit) } }, [ready, p.mode, p.hole, !!p.guide, p.visible])
   // 화면 크기(바텀시트, 주소창)가 달라져도 홀 전체가 보이게

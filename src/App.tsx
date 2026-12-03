@@ -64,7 +64,7 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
   const [tab, setTab] = useState<Tab>('hole'), [n, setN0] = useState<number>(() => LS.get('hole.' + room) ?? 1)
   const [sat, setSat0] = useState<boolean>(LS.get('sat') ?? false), [pins, setPins] = useState<Record<number, P>>(LS.get('pins.' + room) ?? {})
   const [pick, setPick] = useState<P | null>(null), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
-  const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [detail, setDetail] = useState(false)
+  const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [detail, setDetail] = useState(false), [menu, setMenu] = useState(false)
   const gps = useGps(true), q = quality(gps)
   const tee = doc.players[me]?.tee ?? 1, h = holes[n - 1]
   const setN = (x: number, guide = false) => { setN0(x); LS.set('hole.' + room, x); setPick(null); setGuide(guide); setSkip(0) }
@@ -97,33 +97,33 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
     <div className="app">
       {tab !== 'card' && <header>
         <button className="nav" onClick={() => setN(((n + 16) % 18) + 1)} aria-label="이전 홀">‹</button>
-        <div className="hd"><b>{n}<small>번 홀</small></b><span>Par <b>{h.par}</b></span><span>핸디캡 <b>{h.hcp}</b></span><span className="len"><i style={{ background: TEES[tee][1] }} /><b>{h.len[tee]}</b>m</span></div>
+        <div className={'hd ' + q} role="button" onClick={() => setDetail(!detail)}>
+          <div className="info"><b>{n}번 홀</b><span>Par {h.par}</span><span>핸디캡 {h.hcp}</span><span className="len"><i style={{ background: TEES[tee][1] }} />{h.len[tee]}m</span></div>
+          {tab === 'hole' && !guideOn && <div className="num"><small>{pin ? '핀까지' : '그린 중앙'}</small><b>{here ? show(dist(here, target)) : '–'}</b><i>m ▾</i></div>}
+          {tab === 'hole' && !guideOn && detail && <p><span>앞 <b>{show(gd?.front)}</b></span>{pin && <span>중앙 <b>{show(gd?.center)}</b></span>}<span>뒤 <b>{show(gd?.back)}</b></span></p>}
+        </div>
         <button className="nav" onClick={() => setN((n % 18) + 1)} aria-label="다음 홀">›</button>
       </header>}
-      {tab === 'hole' && !guideOn && <section className={'one ' + q} role="button" onClick={() => setDetail(!detail)}>
-        <label>{pin ? '핀까지' : '그린 중앙까지'}</label><div><b>{here ? show(dist(here, target)) : '–'}</b><i>m</i></div>
-        {detail ? <p><span>앞 <b>{show(gd?.front)}</b></span>{pin && <span>중앙 <b>{show(gd?.center)}</b></span>}<span>뒤 <b>{show(gd?.back)}</b></span></p> : <small>앞·뒤 보기 ▾</small>}
-      </section>}
       {tab === 'hole' && guideOn && <section className="guide">
         {(() => { const a = here ?? holes[(n + 16) % 18].gc, b = bearing(a, teeP); return <>
           <span className="arw" style={{ transform: `rotate(${b - brg}deg)` }}>↑</span>
           <div><b>{n}번 홀 티까지 {Math.round(dist(a, teeP))}m</b><small>{compass(b)}쪽 · {here ? '현재 위치 기준' : '이전 그린 기준'} · {guide?.path ? `지도상 길 약 ${Math.round(guide.len! / 10) * 10}m (보라 실선)` : '지도에 길 정보 없음, 직선 방향만'}</small></div></> })()}
         <button onClick={() => setGuide(false)}>티 도착</button>
       </section>}
-      {tab !== 'card' && <div className={'status ' + q} onClick={gps.retry}>{status}{warn && <b> {warn}</b>}</div>}
       {tab !== 'card' && gps.err === 'denied' && <div className="denied">아이폰: 설정 › 개인정보 보호 및 보안 › 위치 서비스 › Safari 웹사이트 → ‘앱을 사용하는 동안’과 ‘정확한 위치’ 켜기. 안드로이드: 주소창 왼쪽 아이콘 › 권한 › 위치 허용. <button onClick={() => location.reload()}>다시 시도</button></div>}
       {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span>지금 <b>{rec}번 홀</b>에 있는 것 같습니다</span><button onClick={() => setN(rec)}>{rec}번으로</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
       <main className={tab === 'card' ? 'hide' : ''}>
         <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
-        <button className="satbtn" onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '지도' : '위성'}</button>
-        {tab === 'hole' && !guideOn && !pick && !pin && <div className="tip small">깃발 = 그린 중앙 (실제 핀 아님)</div>}
+        <div className={'status ' + q} onClick={gps.retry}>{warn ? <b>{warn}</b> : null}<span>{status}</span></div>
+        {tab === 'hole' && !guideOn && !pick && !pin && <div className="tip small">깃발 = 중앙 (실제 핀 아님)</div>}
         {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}
       </main>
-      {tab === 'hole' && <div className="act">
-        <button className="score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>내 스코어 <b>{my.s}</b> ({rel(my.s - h.par)})</> : <>스코어 입력</>}</button>
-      </div>}
       {tab === 'card' && <Card doc={doc} me={me} synced={synced} reset={reset} room={room} onCell={(s, x) => setSheet({ s, n: x })} />}
-      <nav>{([['hole', '홀 지도'], ['course', '전체 코스'], ['card', '스코어카드']] as const).map(([t, l]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{l}</button>)}</nav>
+      {tab === 'hole' ? <button className="fab left" onClick={() => setMenu(true)}>메뉴</button> : <button className="fab left" onClick={() => setTab('hole')}>‹ 홀 지도</button>}
+      {tab === 'hole' && <button className="fab right score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>스코어 <b>{my.s}</b></> : '스코어'}</button>}
+      {menu && <div className="shade" onClick={() => setMenu(false)}><div className="sheet menu" onClick={() => setMenu(false)}>
+        <button onClick={() => setTab('course')}>전체 코스</button><button onClick={() => setTab('card')}>스코어카드</button><button onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '단순 지도로 보기' : '위성사진으로 보기'}</button>
+      </div></div>}
       {sheet && <Sheet doc={doc} sel={sheet} setSel={setSheet} setCell={setCell} onNext={tab === 'hole' && sheet.n === n && n < 18 ? () => { setSheet(null); setN(n + 1, true) } : null} />}
     </div>)
 }
