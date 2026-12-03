@@ -1,3 +1,4 @@
+import { absHeading } from './heading'
 import { test, expect } from 'vitest'
 import { holes, dist, greenDist, route, nextTee, inside, recommend, type P } from './geo'
 import { merge, empty, type Doc } from './sync'
@@ -19,3 +20,5 @@ test('스코어 병합: 순서 무관, 최신 우선, 칸별 독립', () => {
 test('새 경기: 옛 점수는 나중에 와도 되살아나지 않고 새 점수는 남는다', () => {
   const old: Doc = { players: {}, cells: { 'p1-1': { s: 5, p: null, t: 100 } } }, z: Doc = { players: {}, cells: {}, reset: 101 }, fresh: Doc = { players: {}, cells: { 'p2-1': { s: 4, p: null, t: 102 } } }
   const r = merge(merge(old, z), fresh); expect(merge(r, old)).toEqual(r); expect(merge(old, merge(fresh, z))).toEqual(r); expect(Object.keys(r.cells)).toEqual(['p2-1']) })
+
+test('방향: 눕힘/기울임/세움에서 같은 방위', () => { for (const b of [0, 30, 60, 85, 100]) for (const a of [0, 45, 90, 180, 270]) { const d = Math.abs(((absHeading(a, b, 0) - ((360 - a) % 360) + 540) % 360) - 180); expect(d).toBeLessThan(0.01) } })

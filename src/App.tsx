@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import MapView from './MapView'
 import { holes, dist, greenDist, nextTee, recommend, route, bearing, compass, lineDist, inside, type P } from './geo'
+import { useHeading } from './heading'
 import { useGps, quality } from './gps'
 import { Sync, empty, merge, newRoom, stamp, resetAt, type Doc, type Cell } from './sync'
 
@@ -12,11 +13,12 @@ const rel = (n: number) => (n === 0 ? 'E' : n > 0 ? '+' + n : String(n))
 const dev: string = LS.get('dev') ?? (() => { const d = newRoom(); LS.set('dev', d); return d })()
 
 export default function App() {
+  const heading = useHeading()
   const [room, setRoom] = useState<string | null>(() => hashRoom() ?? LS.get('room'))
   useEffect(() => { const f = () => { const r = hashRoom(); if (r) setRoom(r) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { if (room) { LS.set('room', room); if (hashRoom() !== room) history.replaceState(null, '', '#r=' + room) } }, [room])
   if (!room) return <NoRoom onRoom={setRoom} />
-  return <Round key={room} room={room} />
+  return <Round key={room} room={room} heading={heading} />
 }
 function useOffline() {
   const [ok, setOk] = useState(!!navigator.serviceWorker?.controller)
@@ -33,7 +35,7 @@ function NoRoom({ onRoom }: { onRoom: (r: string) => void }) {
     <button className="plain" onClick={() => onRoom(newRoom())}>새 라운드 만들기</button></div>
 }
 
-function Round({ room }: { room: string }) {
+function Round({ room, heading }: { room: string; heading: number | null }) {
   const [doc, setDoc] = useState<Doc>(() => merge(empty(), LS.get('doc.' + room) ?? empty()))
   const ref = useRef(doc), sync = useRef<Sync | null>(null)
   const [synced, setSynced] = useState(false)
@@ -44,7 +46,7 @@ function Round({ room }: { room: string }) {
     return () => s.stop()
   }, [room])
   if (!me) return <Setup doc={doc} onDone={(slot, name, tee) => { apply({ players: { [slot]: { name, tee, t: stamp(ref.current.players[slot]) } }, cells: {} }, true); LS.set('me.' + room, slot); setMe(slot) }} />
-  return <Main room={room} doc={doc} me={me} synced={synced} reset={() => { setMe(null) }}
+  return <Main heading={heading} room={room} doc={doc} me={me} synced={synced} reset={() => { setMe(null) }}
     setCell={(slot, n, c) => { const k = slot + '-' + n, old = ref.current.cells[k]; apply({ players: {}, cells: { [k]: { s: old?.s ?? null, p: old?.p ?? null, ...c, t: stamp(old, ref.current.reset) } } }, true) }}
     newGame={() => { LS.set('backup.' + room, ref.current.cells); apply({ players: {}, cells: {}, reset: resetAt(ref.current) }, true) }}
     undo={() => { const b: Record<string, Cell> = LS.get('backup.' + room) ?? {}, cells: Record<string, Cell> = {}; for (const k in b) if (!ref.current.cells[k]) cells[k] = { ...b[k], t: stamp(b[k], ref.current.reset) }; LS.set('backup.' + room, null); apply({ players: {}, cells }, true) }} />
@@ -61,7 +63,7 @@ function Setup({ doc, onDone }: { doc: Doc; onDone: (s: string, n: string, t: nu
 }
 
 type Tab = 'hole' | 'course' | 'card'
-function Main({ room, doc, me, synced, reset, setCell, newGame, undo }: { newGame: () => void; undo: () => void; room: string; doc: Doc; me: string; synced: boolean; reset: () => void; setCell: (s: string, n: number, c: Partial<Cell>) => void }) {
+function Main({ heading, room, doc, me, synced, reset, setCell, newGame, undo }: { heading: number | null; newGame: () => void; undo: () => void; room: string; doc: Doc; me: string; synced: boolean; reset: () => void; setCell: (s: string, n: number, c: Partial<Cell>) => void }) {
   const [tab, setTab] = useState<Tab>('hole'), [n, setN0] = useState<number>(() => LS.get('hole.' + room) ?? 1)
   const [sat, setSat0] = useState<boolean>(LS.get('sat') ?? false), [pins, setPins] = useState<Record<number, P>>(LS.get('pins.' + room) ?? {})
   const [pick, setPick] = useState<P | null>(null), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
@@ -110,14 +112,14 @@ function Main({ room, doc, me, synced, reset, setCell, newGame, undo }: { newGam
       </header>}
       {tab === 'hole' && guideOn && <section className="guide">
         {(() => { const a = here ?? holes[(n + 16) % 18].gc, b = bearing(a, teeP); return <>
-          <span className="arw" style={{ transform: `rotate(${b - brg}deg)` }}>↑</span>
-          <div><b>{n}번 티까지 {Math.round(dist(a, teeP))}m</b><small>{here ? '' : '이전 그린에서 '}{compass(b)}쪽 · {guide?.path ? `길로 약 ${Math.round(guide.len! / 10) * 10}m` : '직선거리'}</small></div></> })()}
+          <span className="arw" style={{ transform: `rotate(${b - (heading ?? brg)}deg)` }}>↑</span>
+          <div><b>{n}번 티까지 {Math.round(dist(a, teeP))}m</b><small>{here ? '' : '이전 그린에서 '}{compass(b)}쪽 · {guide?.path ? `길로 약 ${Math.round(guide.len! / 10) * 10}m` : '직선거리'}{heading === null && ' · 화살표는 지도 기준'}</small></div></> })()}
         <button onClick={() => setGuide(false)}>도착</button>
       </section>}
       {tab !== 'card' && gps.err === 'denied' && <div className="denied">위치 권한을 켜 주세요<small>아이폰: 설정 › 개인정보 보호 › 위치 서비스 › Safari<br/>안드로이드: 주소창 왼쪽 아이콘 › 권한</small><button onClick={() => location.reload()}>다시 시도</button></div>}
       {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span><b>{rec}번 홀</b>인가요?</span><button onClick={() => setN(rec)}>이동</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
       <main className={tab === 'card' ? 'hide' : ''}>
-        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} tee={tee} sat={sat} around={around} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
+        <MapView heading={heading} mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} tee={tee} sat={sat} around={around} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
         {(warn || q !== 'good' || gps.err === 'denied') && <div className={'status ' + q} onClick={gps.retry}>{warn ? <b>{warn}</b> : null}<span>{status}</span></div>}
         {tab === 'hole' && !guideOn && !pick && <button className={'around' + (around ? ' on' : '')} aria-pressed={around} onClick={() => { setAround(!around); LS.set('around', !around) }}>옆 홀</button>}
         {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}

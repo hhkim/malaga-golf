@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { holeFeatures, holeMask, teeSpot, CLUB, course, holes, xy, ll, bearing, type P } from './geo'
 type Props = {
-  mode: 'hole' | 'course'; hole: number; tee: number; sat: boolean; around: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
+  mode: 'hole' | 'course'; hole: number; heading: number | null; tee: number; sat: boolean; around: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
   guide: { tee: P; path: P[] | null; from: P | null } | null; nextTee: P | null; visible: boolean
   onTap: (p: P) => void; onHole: (n: number) => void; onBearing: (b: number) => void
 }
@@ -119,7 +119,8 @@ export default function MapView(p: Props) {
       if (!mk.current[k]) mk.current[k] = new maplibregl.Marker({ element: make(), anchor }).setLngLat(at).addTo(m)
       else mk.current[k].setLngLat(at)
     }
-    set('me', p.me, () => el('mk-me'))
+    set('me', p.me, () => el('mk-me', '<svg class="cone" width="84" height="84" viewBox="0 0 84 84"><path d="M42 42L20 6a42 42 0 0 1 44 0z" fill="#1467ff" fill-opacity=".5" stroke="#fff" stroke-width="1.5"/></svg><i></i>'))
+    mk.current.me?.setRotationAlignment('map')
     set('pin', p.mode === 'hole' ? p.target : null, () => el('mk-pin', '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M6 2v37" stroke="#111" stroke-width="3"/><path class="flag" d="M6 2l21 8-21 8z" stroke="#111" stroke-width="1.5"/></svg>'), 'bottom-left')
     mk.current.pin?.getElement().classList.toggle('set', p.pinSet)
     set('pick', p.mode === 'hole' && !p.guide ? p.pick : null, () => el('mk-pick'))
@@ -127,6 +128,13 @@ export default function MapView(p: Props) {
     set('next', p.mode === 'course' ? p.nextTee : null, () => el('mk-tee', '다음 티'), 'top')
     set('club', p.mode === 'course' ? CLUB : null, () => el('mk-club', '골프숍·캐디마스터'))
   }, [ready, p.mode, p.hole, p.me, p.target, p.pinSet, p.pick, p.guide, p.nextTee])
+
+  useEffect(() => {
+    const m = mk.current.me
+    if (!m) return
+    m.getElement().classList.toggle('aim', p.heading !== null)
+    if (p.heading !== null) m.setRotation(p.heading)
+  }, [ready, p.heading, p.me])
 
   useEffect(() => {
     if (!ready) return
