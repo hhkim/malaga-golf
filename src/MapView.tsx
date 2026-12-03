@@ -38,6 +38,7 @@ export default function MapView(p: Props) {
             })),
             { id: 'mask', type: 'fill', source: 'mask', layout: { visibility: 'none' }, paint: { 'fill-color': '#cfdcb0', 'fill-antialias': false } },
             { id: 'edge', type: 'line', source: 'f', paint: { 'line-color': ['match', ['get', 'k'], 'bunker', '#b08a2e', 'water_hazard', '#1b5fae', 'green', '#0b6b22', 'tee', '#3b6b2c', '#6da24b'], 'line-width': 1.5 } },
+            { id: 'teeedge', type: 'line', source: 'f', filter: ['==', ['get', 'k'], 'none'], paint: { 'line-color': '#fff', 'line-width': 1.5, 'line-gap-width': 2 } },
             { id: 'paths', type: 'line', source: 'paths', paint: { 'line-color': '#9a8f80', 'line-width': 2 } },
             { id: 'lines', type: 'line', source: 'lines', paint: { 'line-color': '#333', 'line-width': 1.5, 'line-dasharray': [3, 2] } },
             { id: 'cur', type: 'line', source: 'lines', filter: ['==', ['get', 'n'], -1], paint: { 'line-color': '#ff7a00', 'line-width': 5 } },
@@ -89,6 +90,7 @@ export default function MapView(p: Props) {
     const only = p.mode === 'hole' && !p.around, ids = only ? [...holeFeatures[p.hole - 1], ...(p.guide ? holeFeatures[(p.hole + 16) % 18] : [])] : []
     const inHole: any = ['in', ['get', 'i'], ['literal', ids]]
     for (const k of ['fairway', 'tee', 'green', 'water_hazard', 'bunker']) m.setFilter(k, only ? ['all', ['==', ['get', 'k'], k], inHole] : ['==', ['get', 'k'], k])
+    m.setFilter('teeedge', ['all', ['==', ['get', 'k'], 'tee'], p.mode === 'hole' ? ['in', ['get', 'i'], ['literal', holeFeatures[p.hole - 1]]] : false])
     m.setFilter('edge', only ? inHole : null)
     m.setLayoutProperty('paths', 'visibility', p.mode === 'hole' && !p.guide ? 'none' : 'visible')
     ;(m.getSource('mask') as maplibregl.GeoJSONSource).setData(holeMask(holes[p.hole - 1]))
@@ -130,6 +132,7 @@ export default function MapView(p: Props) {
     if (!ready) return
     labels.current.forEach((x) => x.remove()); labels.current = []
     if (p.mode !== 'course') {
+      if (!p.guide) for (const t of holes[p.hole - 1].tees) labels.current.push(new maplibregl.Marker({ element: el('mk-teebox', '티'), anchor: 'right', offset: [-12, 0] }).setLngLat(t.c).addTo(map.current!))
       if (p.around) for (const h of holes) if (h.n !== p.hole) {
         const a = xy(h.line[0]), b = xy(h.gc)
         labels.current.push(new maplibregl.Marker({ element: el('mk-near', String(h.n)) }).setLngLat(ll([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])).addTo(map.current!))
@@ -149,7 +152,7 @@ export default function MapView(p: Props) {
       const t = ll([a[0] + (b[0] - a[0]) * 0.72, a[1] + (b[1] - a[1]) * 0.72])
       labels.current.push(new maplibregl.Marker({ element: ar, rotation: bearing(h.line.at(-2)!, h.gc), rotationAlignment: 'map' }).setLngLat(t).addTo(map.current!))
     }
-  }, [ready, p.mode, p.hole, p.around])
+  }, [ready, p.mode, p.hole, p.around, !!p.guide])
 
   return (
     <div className="map">

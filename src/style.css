@@ -32,3 +32,4 @@ main .status{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bot
 .menu{display:flex;flex-direction:column;gap:8px}.menu button{min-height:60px;font-size:20px}.card{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .denied small{display:block}.denied button{margin-top:4px}
 .around{position:absolute;left:8px;top:8px;z-index:3;min-height:44px;font-size:15px}.around.on{background:#ffd400}.mk-near{pointer-events:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #555;color:#333;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.mk-teebox{pointer-events:none;background:#fff;border:2px solid #2d5a1e;color:#2d5a1e;border-radius:8px;padding:0 7px;font-size:14px;font-weight:800;line-height:1.5}
