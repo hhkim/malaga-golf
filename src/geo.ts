@@ -86,3 +86,25 @@ export function route(a: P, b: P): { pts: P[]; len: number } | null {
   const len = D.get(t.k)! + s.d + t.d
   return len > dist(a, b) * 2.5 + 60 ? null : { pts, len }
 }
+
+/** 홀마다 보여 줄 도형 번호. 벙커 35m, 물 45m 안은 다른 홀 것이라도 남긴다 */
+const ring = (f: GeoJSON.Feature) => (f.geometry as GeoJSON.Polygon).coordinates[0] as P[]
+course.features.features.forEach((f, i) => { f.properties!.i = i })
+export const holeFeatures: number[][] = holes.map((h) => {
+  const pts: P[] = []
+  for (let i = 1; i < h.line.length; i++) { const a = h.line[i - 1], b = h.line[i], n = Math.ceil(dist(a, b) / 5); for (let j = 0; j <= n; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]) }
+  return course.features.features.filter((f) => {
+    const r = ring(f), k = f.properties!.k, near = () => Math.min(...r.map((q) => lineDist(q, h.line)), ...pts.map((q) => (inside(q, r) ? 0 : lineDist(q, r))))
+    if (k === 'green') return inside(h.gc, r)
+    if (k === 'tee') return inside(h.line[0], r) || h.tees.some((t) => inside(t.c, r) || dist(t.c, r[0]) < 1)
+    if (k === 'fairway') return pts.filter((q) => inside(q, r)).length >= 5
+    return near() < (k === 'bunker' ? 35 : 45)
+  }).map((f) => f.properties!.i as number)
+})
+/** 위성사진에서 현재 홀만 남기는 가림막 */
+export function holeMask(h: Hole): GeoJSON.Feature {
+  const c: P[] = [...h.line, ...h.green, ...h.tees.map((t) => t.c)].flatMap((q) => { const [x, y] = xy(q); return [...Array(16)].map((_, i): P => [x + 42 * Math.cos((i * Math.PI) / 8), y + 42 * Math.sin((i * Math.PI) / 8)]) }).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const half = (l: P[]) => { const o: P[] = []; for (const q of l) { while (o.length > 1 && (o.at(-1)![0] - o.at(-2)![0]) * (q[1] - o.at(-2)![1]) - (o.at(-1)![1] - o.at(-2)![1]) * (q[0] - o.at(-2)![0]) <= 0) o.pop(); o.push(q) } o.pop(); return o }
+  const hull = [...half(c), ...half([...c].reverse())]; hull.push(hull[0])
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-4.6, 36.55], [-4.3, 36.55], [-4.3, 36.75], [-4.6, 36.75], [-4.6, 36.55]], hull.map(ll).reverse()] } }
+}

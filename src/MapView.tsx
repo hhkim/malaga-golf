@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { CLUB, course, holes, xy, ll, bearing, type P } from './geo'
+import { holeFeatures, holeMask, CLUB, course, holes, xy, ll, bearing, type P } from './geo'
 type Props = {
   mode: 'hole' | 'course'; hole: number; sat: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
   guide: { tee: P; path: P[] | null; from: P | null } | null; nextTee: P | null; visible: boolean
@@ -26,6 +26,7 @@ export default function MapView(p: Props) {
             f: { type: 'geojson', data: course.features },
             paths: { type: 'geojson', data: { type: 'FeatureCollection', features: course.paths.map((x) => line(x.c, x.k)) } },
             lines: { type: 'geojson', data: { type: 'FeatureCollection', features: holes.map((h) => ({ ...line(h.line, 'h'), properties: { n: h.n } })) } },
+            mask: { type: 'geojson', data: holeMask(holes[0]) },
             dyn: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
           },
           layers: [
@@ -35,6 +36,7 @@ export default function MapView(p: Props) {
               id: k, type: 'fill' as const, source: 'f', filter: ['==', ['get', 'k'], k] as any,
               paint: { 'fill-color': { fairway: '#8fc46a', tee: '#5f9e4b', green: '#35b34a', water_hazard: '#3d8fe0', bunker: '#f6e3a1' }[k], 'fill-opacity': 1 },
             })),
+            { id: 'mask', type: 'fill', source: 'mask', layout: { visibility: 'none' }, paint: { 'fill-color': '#cfdcb0', 'fill-antialias': false } },
             { id: 'edge', type: 'line', source: 'f', paint: { 'line-color': ['match', ['get', 'k'], 'bunker', '#b08a2e', 'water_hazard', '#1b5fae', 'green', '#0b6b22', 'tee', '#3b6b2c', '#6da24b'], 'line-width': 1.5 } },
             { id: 'paths', type: 'line', source: 'paths', paint: { 'line-color': '#9a8f80', 'line-width': 2 } },
             { id: 'lines', type: 'line', source: 'lines', paint: { 'line-color': '#333', 'line-width': 1.5, 'line-dasharray': [3, 2] } },
@@ -84,11 +86,18 @@ export default function MapView(p: Props) {
     const m = map.current!
     m.setLayoutProperty('sat', 'visibility', p.sat ? 'visible' : 'none')
     for (const k of ['fairway', 'tee', 'green', 'water_hazard', 'bunker']) m.setPaintProperty(k, 'fill-opacity', p.sat ? 0 : 1)
+    const only = p.mode === 'hole', ids = only ? [...holeFeatures[p.hole - 1], ...(p.guide ? holeFeatures[(p.hole + 16) % 18] : [])] : []
+    const inHole: any = ['in', ['get', 'i'], ['literal', ids]]
+    for (const k of ['fairway', 'tee', 'green', 'water_hazard', 'bunker']) m.setFilter(k, only ? ['all', ['==', ['get', 'k'], k], inHole] : ['==', ['get', 'k'], k])
+    m.setFilter('edge', only ? inHole : null)
+    m.setLayoutProperty('paths', 'visibility', only && !p.guide ? 'none' : 'visible')
+    ;(m.getSource('mask') as maplibregl.GeoJSONSource).setData(holeMask(holes[p.hole - 1]))
+    m.setLayoutProperty('mask', 'visibility', only && p.sat && !p.guide ? 'visible' : 'none')
     m.setPaintProperty('edge', 'line-opacity', p.sat ? 0.9 : 1)
     m.setPaintProperty('lines', 'line-color', p.sat ? '#fff' : '#333')
     m.setFilter('cur', ['==', ['get', 'n'], p.mode === 'course' ? p.hole : -1])
     m.setFilter('lines', p.mode === 'course' ? ['!=', ['get', 'n'], p.hole] : ['==', ['get', 'n'], p.hole])
-  }, [ready, p.sat, p.mode, p.hole])
+  }, [ready, p.sat, p.mode, p.hole, !!p.guide])
 
   useEffect(() => {
     if (!ready) return

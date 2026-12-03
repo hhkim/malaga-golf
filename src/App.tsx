@@ -64,7 +64,7 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
   const [tab, setTab] = useState<Tab>('hole'), [n, setN0] = useState<number>(() => LS.get('hole.' + room) ?? 1)
   const [sat, setSat0] = useState<boolean>(LS.get('sat') ?? false), [pins, setPins] = useState<Record<number, P>>(LS.get('pins.' + room) ?? {})
   const [pick, setPick] = useState<P | null>(null), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
-  const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [note, setNote] = useState('')
+  const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [detail, setDetail] = useState(false)
   const gps = useGps(true), q = quality(gps)
   const tee = doc.players[me]?.tee ?? 1, h = holes[n - 1]
   const setN = (x: number, guide = false) => { setN0(x); LS.set('hole.' + room, x); setPick(null); setGuide(guide); setSkip(0) }
@@ -82,7 +82,6 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
   }, [guideOn, n, here?.[0], here?.[1], tee])
   useEffect(() => { if (guideOn && here && dist(here, teeP) < 18 && gps.fix!.acc < 20) setGuide(false) }, [guideOn, here?.[0], here?.[1]])
   const rec = here && q === 'good' ? recommend(here, n) : null
-  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 3500); return () => clearTimeout(t) }, [note])
   const show = (v: number | null | undefined) => (v == null || !isFinite(v) ? '–' : q === 'rough' ? '≈' + Math.round(v / 5) * 5 : String(Math.round(v)))
   const tap = (p: P) => {
     if (tab !== 'hole' || guideOn) return
@@ -101,11 +100,9 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
         <div className="hd"><b>{n}<small>번 홀</small></b><span>Par <b>{h.par}</b></span><span>핸디캡 <b>{h.hcp}</b></span><span className="len"><i style={{ background: TEES[tee][1] }} /><b>{h.len[tee]}</b>m</span></div>
         <button className="nav" onClick={() => setN((n % 18) + 1)} aria-label="다음 홀">›</button>
       </header>}
-      {tab === 'hole' && !guideOn && <section className={'dists ' + q + (pin ? ' four' : '')}>
-        <div><label>앞</label><b>{show(gd?.front)}</b></div>
-        <div className="mid"><label>그린 중앙</label><b>{show(gd?.center)}</b></div>
-        <div><label>뒤</label><b>{show(gd?.back)}</b></div>
-        {pin && <div className="pin"><label>핀</label><b>{here ? show(dist(here, target)) : '–'}</b></div>}
+      {tab === 'hole' && !guideOn && <section className={'one ' + q} role="button" onClick={() => setDetail(!detail)}>
+        <label>{pin ? '핀까지' : '그린 중앙까지'}</label><div><b>{here ? show(dist(here, target)) : '–'}</b><i>m</i></div>
+        {detail ? <p><span>앞 <b>{show(gd?.front)}</b></span>{pin && <span>중앙 <b>{show(gd?.center)}</b></span>}<span>뒤 <b>{show(gd?.back)}</b></span></p> : <small>앞·뒤 보기 ▾</small>}
       </section>}
       {tab === 'hole' && guideOn && <section className="guide">
         {(() => { const a = here ?? holes[(n + 16) % 18].gc, b = bearing(a, teeP); return <>
@@ -121,7 +118,6 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
         <button className="satbtn" onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '지도' : '위성'}</button>
         {tab === 'hole' && !guideOn && !pick && !pin && <div className="tip small">깃발 = 그린 중앙 (실제 핀 아님)</div>}
         {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}
-        {note && <div className="tip">{note}</div>}
       </main>
       {tab === 'hole' && <div className="act">
         <button className="score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>내 스코어 <b>{my.s}</b> ({rel(my.s - h.par)})</> : <>스코어 입력</>}</button>
