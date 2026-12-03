@@ -23,7 +23,7 @@ function useOffline() {
   useEffect(() => { const t = setInterval(() => setOk(!!navigator.serviceWorker?.controller), 1000); return () => clearInterval(t) }, [])
   return ok
 }
-const Offline = () => (useOffline() ? <p className="note ok">✓ 오프라인 준비 완료. 인터넷이 끊겨도 열립니다.</p> : <p className="note wait">지도를 저장하는 중입니다(1분쯤). 앱을 닫지 마세요.</p>)
+const Offline = () => (useOffline() ? <p className="note ok">✓ 오프라인 준비 완료</p> : <p className="note wait">저장 중(1분) · 닫지 마세요</p>)
 function NoRoom({ onRoom }: { onRoom: (r: string) => void }) {
   const [v, setV] = useState('')
   const r = v.match(/r=([\w-]{16,})/)?.[1]
@@ -55,8 +55,7 @@ function Setup({ doc, onDone }: { doc: Doc; onDone: (s: string, n: string, t: nu
     {slot && <><h2>2. 표시할 이름</h2><input value={name} maxLength={8} onChange={(e) => setName(e.target.value)} /></>}
     {slot && <><h2>3. 사용할 티</h2><div className="row four">{TEES.map(([n, bg, fg], i) => <button key={n} style={{ background: bg, color: fg }} className={tee === i ? 'sel' : ''} onClick={() => setTee(i)}>{tee === i ? '✓ ' : ''}{n}<small>{[6259, 5935, 5588, 5308][i]}m</small></button>)}</div></>}
     <button className="primary" disabled={!slot || !name.trim() || tee < 0} onClick={() => onDone(slot, name.trim(), tee)}>시작</button>
-    <Offline />
-    <p className="note">위치는 이 휴대폰 안에서만 쓰이고 전송되지 않습니다.</p></div>
+    <Offline /></div>
 }
 
 type Tab = 'hole' | 'course' | 'card'
@@ -89,9 +88,9 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
   }
   const setPin = (p: P | null) => { const x = { ...pins }; if (p) x[n] = p; else delete x[n]; setPins(x); LS.set('pins.' + room, x); setPick(null) }
   const ageS = gps.fix ? Math.max(0, Math.round((gps.now - gps.fix.at) / 1000)) : 0
-  const status = gps.err === 'denied' ? '위치 권한이 꺼져 있습니다' : gps.err === 'unavailable' && q !== 'good' && q !== 'rough' ? '위치를 찾을 수 없습니다' : !gps.fix ? '위치 찾는 중…'
-    : `GPS ±${Math.round(gps.fix.acc)}m · ${new Date(gps.fix.at).toLocaleTimeString('en-GB')}${ageS > 10 ? ` (${ageS}초 전)` : ''}`
-  const warn = q === 'bad' ? (ageS > 30 ? '위치가 오래됐습니다. 갱신 중…' : 'GPS가 부정확해 거리를 숨겼습니다') : pos && !onCourse ? `코스에서 ${(away / 1000).toFixed(1)}km 떨어져 있습니다` : far ? `${n}번 홀에서 멀리 있습니다. 홀 번호를 확인하세요` : q === 'rough' ? '신호가 약해 대략적인 거리입니다' : ''
+  const status = gps.err === 'denied' ? '위치 꺼짐' : gps.err === 'unavailable' && q !== 'good' && q !== 'rough' ? '위치 없음' : !gps.fix ? '위치 찾는 중…'
+    : `GPS ±${Math.round(gps.fix.acc)}m${ageS > 10 ? ` · ${ageS}초 전` : ''}`
+  const warn = q === 'bad' ? (ageS > 30 ? '위치 갱신 중' : 'GPS 부정확') : pos && !onCourse ? `코스에서 ${(away / 1000).toFixed(1)}km` : far ? `${n}번 홀에서 멂` : q === 'rough' ? 'GPS 약함' : ''
   const my = doc.cells[me + '-' + n]
   return (
     <div className="app">
@@ -107,15 +106,14 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
       {tab === 'hole' && guideOn && <section className="guide">
         {(() => { const a = here ?? holes[(n + 16) % 18].gc, b = bearing(a, teeP); return <>
           <span className="arw" style={{ transform: `rotate(${b - brg}deg)` }}>↑</span>
-          <div><b>{n}번 홀 티까지 {Math.round(dist(a, teeP))}m</b><small>{compass(b)}쪽 · {here ? '현재 위치 기준' : '이전 그린 기준'} · {guide?.path ? `지도상 길 약 ${Math.round(guide.len! / 10) * 10}m (보라 실선)` : '지도에 길 정보 없음, 직선 방향만'}</small></div></> })()}
-        <button onClick={() => setGuide(false)}>티 도착</button>
+          <div><b>{n}번 티까지 {Math.round(dist(a, teeP))}m</b><small>{here ? '' : '이전 그린에서 '}{compass(b)}쪽 · {guide?.path ? `길로 약 ${Math.round(guide.len! / 10) * 10}m` : '직선거리'}</small></div></> })()}
+        <button onClick={() => setGuide(false)}>도착</button>
       </section>}
-      {tab !== 'card' && gps.err === 'denied' && <div className="denied">아이폰: 설정 › 개인정보 보호 및 보안 › 위치 서비스 › Safari 웹사이트 → ‘앱을 사용하는 동안’과 ‘정확한 위치’ 켜기. 안드로이드: 주소창 왼쪽 아이콘 › 권한 › 위치 허용. <button onClick={() => location.reload()}>다시 시도</button></div>}
-      {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span>지금 <b>{rec}번 홀</b>에 있는 것 같습니다</span><button onClick={() => setN(rec)}>{rec}번으로</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
+      {tab !== 'card' && gps.err === 'denied' && <div className="denied">위치 권한을 켜 주세요<small>아이폰: 설정 › 개인정보 보호 › 위치 서비스 › Safari<br/>안드로이드: 주소창 왼쪽 아이콘 › 권한</small><button onClick={() => location.reload()}>다시 시도</button></div>}
+      {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span><b>{rec}번 홀</b>인가요?</span><button onClick={() => setN(rec)}>이동</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
       <main className={tab === 'card' ? 'hide' : ''}>
         <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
         <div className={'status ' + q} onClick={gps.retry}>{warn ? <b>{warn}</b> : null}<span>{status}</span></div>
-        {tab === 'hole' && !guideOn && !pick && !pin && <div className="tip small">깃발 = 중앙 (실제 핀 아님)</div>}
         {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}
       </main>
       {tab === 'card' && <Card doc={doc} me={me} synced={synced} reset={reset} room={room} onCell={(s, x) => setSheet({ s, n: x })} />}
@@ -136,7 +134,7 @@ function Sheet({ doc, sel, setSel, setCell, onNext }: { doc: Doc; sel: { s: stri
   const quick = ([[-1, '버디'], [0, '파'], [1, '보기'], [2, '더블']] as const).filter(([d]) => h.par + d > 0)
   return <div className="shade" onClick={() => setSel(null)}><div className="sheet" onClick={(e) => e.stopPropagation()}>
     <div className="sh"><b>{doc.players[sel.s]?.name ?? SLOTS.find(([x]) => x === sel.s)![1]}</b> · {sel.n}번 홀 Par {h.par}</div>
-    <div className="big"><button aria-label="타수 빼기" onClick={() => bump(-1)}>−</button><div>{c?.s ?? '–'}<small>{c?.s != null ? rel(c.s - h.par) : '타수 미입력'}</small></div><button aria-label="타수 더하기" onClick={() => bump(1)}>＋</button></div>
+    <div className="big"><button aria-label="타수 빼기" onClick={() => bump(-1)}>−</button><div>{c?.s ?? '–'}<small>{c?.s != null ? rel(c.s - h.par) : ''}</small></div><button aria-label="타수 더하기" onClick={() => bump(1)}>＋</button></div>
     <div className="quick">{quick.map(([d, l]) => <button key={l} className={c?.s === h.par + d ? 'on' : ''} onClick={() => set({ s: h.par + d })}>{l}<b>{h.par + d}</b></button>)}</div>
     {putt || c?.p != null ? <div className="putt"><span>퍼팅</span>{[0, 1, 2, 3, 4].map((x) => <button key={x} className={c?.p === x ? 'on' : ''} onClick={() => set({ p: c?.p === x ? null : x })}>{x}</button>)}</div> : <button className="link" onClick={() => setPutt(true)}>퍼팅도 기록</button>}
     <div className="end">{onNext ? <button className="primary" onClick={onNext}>다음 홀로</button> : <button className="primary" onClick={() => setSel(null)}>완료</button>}</div>
@@ -156,11 +154,10 @@ function Card({ doc, me, synced, reset, room, onCell }: { doc: Doc; me: string; 
   const rows = (a: number, b: number) => holes.slice(a, b).map((h) => <tr key={h.n}><th>{h.n}</th><td>{h.par}</td>{SLOTS.map(([s]) => { const x = doc.cells[s + '-' + h.n], d = x?.s != null ? x.s - h.par : null
     return <td key={s}><button className={'cell ' + (d == null ? 'none' : d < 0 ? 'under' : d === 0 ? 'par' : 'over')} onClick={() => onCell(s, h.n)}>{x?.s ?? '·'}{x?.p != null && <small>퍼팅 {x.p}</small>}</button></td> })}</tr>)
   return <div className="card">
-    <div className={'sync ' + (synced ? 'ok' : '')}>{synced ? '● 동기화됨' : '● 휴대폰에 저장됨 · 연결되면 자동 전송'}<button onClick={share}>가족에게 링크 공유</button></div>{msg && <div className="sync">{msg}</div>}
+    <div className={'sync ' + (synced ? 'ok' : '')}>{synced ? '● 동기화됨' : '● 연결 대기 (저장됨)'}<button onClick={share}>링크 공유</button></div>{msg && <div className="sync">{msg}</div>}
     <Offline />
     <table><thead><tr><th>홀</th><td>Par</td>{SLOTS.map(([s, d]) => { const x = sum(s, 0, 18); return <td key={s} className={s === me ? 'mine' : ''}>{doc.players[s]?.name ?? d}<b>{x.c ? rel(x.r) : '–'}</b></td> })}</tr></thead>
       <tbody>{rows(0, 9)}{row('전반', 0, 9, 35)}{rows(9, 18)}{row('후반', 9, 18, 37)}{row('합계', 0, 18, 72)}</tbody></table>
     <button className="plain" onClick={reset}>이름 · 티 바꾸기</button>
-    <p className="note">거리·파·핸디캡: 구장 스코어카드(Old Course). 코스 지도: © OpenStreetMap 기여자(ODbL). 위성사진: PNOA CC-BY 4.0 scne.es. 스코어는 암호화해 공개 중계 서버를 거칩니다.</p>
   </div>
 }

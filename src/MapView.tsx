@@ -148,9 +148,9 @@ export default function MapView(p: Props) {
   return (
     <div className="map">
       <div ref={box} className="mapbox" data-ready={ready} />
-      {fail && <div className="mapfail">이 기기에서 지도를 그릴 수 없습니다. 거리와 스코어는 사용할 수 있습니다.</div>}
+      {fail && <div className="mapfail">지도를 그릴 수 없습니다</div>}
       {moved && <div className="mapbtns"><button onClick={refit}>처음 화면</button></div>}
-      <div className="attr">© OpenStreetMap 기여자 · PNOA CC-BY 4.0 scne.es</div>
+      <div className="attr">© OpenStreetMap · PNOA CC-BY 4.0 scne.es</div>
     </div>
   )
 }

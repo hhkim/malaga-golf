@@ -30,3 +30,4 @@ main .status{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bot
 .attr{left:0;right:0;bottom:env(safe-area-inset-bottom);text-align:center;background:none;font-size:9px}.mapbtns{top:48px;bottom:auto;right:8px}
 .fab{position:fixed;z-index:6;bottom:calc(16px + env(safe-area-inset-bottom));min-height:54px;padding:0 16px;font-size:17px;border-radius:27px;box-shadow:0 2px 6px #0005}.fab.left{left:10px}.fab.right{right:10px}.fab.score{background:#0c4a2b;color:#fff;border-color:#fff}.fab.score b{font-size:22px}
 .menu{display:flex;flex-direction:column;gap:8px}.menu button{min-height:60px;font-size:20px}.card{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.denied small{display:block}.denied button{margin-top:4px}
