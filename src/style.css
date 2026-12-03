@@ -19,3 +19,4 @@ nav{display:flex;border-top:2px solid #333;padding-bottom:env(safe-area-inset-bo
 .tip.two{flex-wrap:nowrap}.tip.two span{flex:1;font-size:14px;line-height:1.1}.tip.two b{display:block;font-size:26px}.tip.two button{flex:none}
 .dists.rough b{font-size:min(28px,7vw)}.dists.rough .mid b{font-size:min(42px,11vw)}.mk-tee{white-space:nowrap;margin-top:0}
 .mk-tee{z-index:3}
+.note.ok{color:#0c7a35;font-weight:700;margin:4px 0}.note.wait{color:#a35a00;font-weight:700;margin:4px 0}

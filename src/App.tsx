@@ -18,6 +18,12 @@ export default function App() {
   if (!room) return <NoRoom onRoom={setRoom} />
   return <Round key={room} room={room} />
 }
+function useOffline() {
+  const [ok, setOk] = useState(!!navigator.serviceWorker?.controller)
+  useEffect(() => { const t = setInterval(() => setOk(!!navigator.serviceWorker?.controller), 1000); return () => clearInterval(t) }, [])
+  return ok
+}
+const Offline = () => (useOffline() ? <p className="note ok">✓ 오프라인 준비 완료. 인터넷이 끊겨도 열립니다.</p> : <p className="note wait">지도를 저장하는 중입니다(1분쯤). 앱을 닫지 마세요.</p>)
 function NoRoom({ onRoom }: { onRoom: (r: string) => void }) {
   const [v, setV] = useState('')
   const r = v.match(/r=([\w-]{16,})/)?.[1]
@@ -49,6 +55,7 @@ function Setup({ doc, onDone }: { doc: Doc; onDone: (s: string, n: string, t: nu
     {slot && <><h2>2. 표시할 이름</h2><input value={name} maxLength={8} onChange={(e) => setName(e.target.value)} /></>}
     {slot && <><h2>3. 사용할 티</h2><div className="row four">{TEES.map(([n, bg, fg], i) => <button key={n} style={{ background: bg, color: fg }} className={tee === i ? 'sel' : ''} onClick={() => setTee(i)}>{tee === i ? '✓ ' : ''}{n}<small>{[6259, 5935, 5588, 5308][i]}m</small></button>)}</div></>}
     <button className="primary" disabled={!slot || !name.trim() || tee < 0} onClick={() => onDone(slot, name.trim(), tee)}>시작</button>
+    <Offline />
     <p className="note">위치는 이 휴대폰 안에서만 쓰이고 전송되지 않습니다.</p></div>
 }
 
@@ -159,6 +166,7 @@ function Card({ doc, me, synced, reset, room, onCell }: { doc: Doc; me: string; 
     return <td key={s}><button className={'cell ' + (d == null ? 'none' : d < 0 ? 'under' : d === 0 ? 'par' : 'over')} onClick={() => onCell(s, h.n)}>{x?.s ?? '·'}{x?.p != null && <small>퍼팅 {x.p}</small>}</button></td> })}</tr>)
   return <div className="card">
     <div className={'sync ' + (synced ? 'ok' : '')}>{synced ? '● 동기화됨' : '● 휴대폰에 저장됨 · 연결되면 자동 전송'}<button onClick={share}>가족에게 링크 공유</button></div>{msg && <div className="sync">{msg}</div>}
+    <Offline />
     <table><thead><tr><th>홀</th><td>Par</td>{SLOTS.map(([s, d]) => { const x = sum(s, 0, 18); return <td key={s} className={s === me ? 'mine' : ''}>{doc.players[s]?.name ?? d}<b>{x.c ? rel(x.r) : '–'}</b></td> })}</tr></thead>
       <tbody>{rows(0, 9)}{row('전반', 0, 9, 35)}{rows(9, 18)}{row('후반', 9, 18, 37)}{row('합계', 0, 18, 72)}</tbody></table>
     <button className="plain" onClick={reset}>이름 · 티 바꾸기</button>
