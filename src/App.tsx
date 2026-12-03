@@ -63,11 +63,11 @@ type Tab = 'hole' | 'course' | 'card'
 function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Doc; me: string; synced: boolean; reset: () => void; setCell: (s: string, n: number, c: Partial<Cell>) => void }) {
   const [tab, setTab] = useState<Tab>('hole'), [n, setN0] = useState<number>(() => LS.get('hole.' + room) ?? 1)
   const [sat, setSat0] = useState<boolean>(LS.get('sat') ?? false), [pins, setPins] = useState<Record<number, P>>(LS.get('pins.' + room) ?? {})
-  const [pick, setPick] = useState<P | null>(null), [editPin, setEditPin] = useState(false), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
+  const [pick, setPick] = useState<P | null>(null), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
   const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [note, setNote] = useState('')
   const gps = useGps(true), q = quality(gps)
   const tee = doc.players[me]?.tee ?? 1, h = holes[n - 1]
-  const setN = (x: number, guide = false) => { setN0(x); LS.set('hole.' + room, x); setPick(null); setEditPin(false); setGuide(guide); setSkip(0) }
+  const setN = (x: number, guide = false) => { setN0(x); LS.set('hole.' + room, x); setPick(null); setGuide(guide); setSkip(0) }
   const pos = q === 'good' || q === 'rough' ? gps.fix!.p : null
   const away = pos ? Math.min(...holes.map((x) => lineDist(pos, x.line))) : 0
   const onCourse = !!pos && away < 400, here = onCourse ? pos : null
@@ -86,12 +86,9 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
   const show = (v: number | null | undefined) => (v == null || !isFinite(v) ? '–' : q === 'rough' ? '≈' + Math.round(v / 5) * 5 : String(Math.round(v)))
   const tap = (p: P) => {
     if (tab !== 'hole' || guideOn) return
-    if (editPin) {
-      if (!inside(p, h.green)) { setNote('그린 안쪽을 눌러 주세요'); return }
-      const x = { ...pins, [n]: p }; setPins(x); LS.set('pins.' + room, x); setEditPin(false); setNote('핀 위치를 바꿨습니다'); return
-    }
     setPick(p)
   }
+  const setPin = (p: P | null) => { const x = { ...pins }; if (p) x[n] = p; else delete x[n]; setPins(x); LS.set('pins.' + room, x); setPick(null) }
   const ageS = gps.fix ? Math.max(0, Math.round((gps.now - gps.fix.at) / 1000)) : 0
   const status = gps.err === 'denied' ? '위치 권한이 꺼져 있습니다' : gps.err === 'unavailable' && q !== 'good' && q !== 'rough' ? '위치를 찾을 수 없습니다' : !gps.fix ? '위치 찾는 중…'
     : `GPS ±${Math.round(gps.fix.acc)}m · ${new Date(gps.fix.at).toLocaleTimeString('en-GB')}${ageS > 10 ? ` (${ageS}초 전)` : ''}`
@@ -104,11 +101,11 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
         <div className="hd"><b>{n}<small>번 홀</small></b><span>Par <b>{h.par}</b></span><span>핸디캡 <b>{h.hcp}</b></span><span className="len"><i style={{ background: TEES[tee][1] }} /><b>{h.len[tee]}</b>m</span></div>
         <button className="nav" onClick={() => setN((n % 18) + 1)} aria-label="다음 홀">›</button>
       </header>}
-      {tab === 'hole' && !guideOn && <section className={'dists ' + q}>
+      {tab === 'hole' && !guideOn && <section className={'dists ' + q + (pin ? ' four' : '')}>
         <div><label>앞</label><b>{show(gd?.front)}</b></div>
         <div className="mid"><label>그린 중앙</label><b>{show(gd?.center)}</b></div>
         <div><label>뒤</label><b>{show(gd?.back)}</b></div>
-        <div className="pin"><label>{pin ? '핀' : '핀(중앙)'}</label><b>{here ? show(dist(here, target)) : '–'}</b></div>
+        {pin && <div className="pin"><label>핀</label><b>{here ? show(dist(here, target)) : '–'}</b></div>}
       </section>}
       {tab === 'hole' && guideOn && <section className="guide">
         {(() => { const a = here ?? holes[(n + 16) % 18].gc, b = bearing(a, teeP); return <>
@@ -120,17 +117,14 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
       {tab !== 'card' && gps.err === 'denied' && <div className="denied">아이폰: 설정 › 개인정보 보호 및 보안 › 위치 서비스 › Safari 웹사이트 → ‘앱을 사용하는 동안’과 ‘정확한 위치’ 켜기. 안드로이드: 주소창 왼쪽 아이콘 › 권한 › 위치 허용. <button onClick={() => location.reload()}>다시 시도</button></div>}
       {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span>지금 <b>{rec}번 홀</b>에 있는 것 같습니다</span><button onClick={() => setN(rec)}>{rec}번으로</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
       <main className={tab === 'card' ? 'hide' : ''}>
-        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} editPin={editPin} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
-        <button className="satbtn" onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '단순 지도' : '위성 지도'}</button>
-        {tab === 'hole' && !guideOn && <button className={'pinbtn' + (editPin ? ' on' : '')} onClick={() => { setPick(null); setEditPin(!editPin) }}>{editPin ? '취소' : '핀 설정'}</button>}
-        {tab === 'hole' && editPin && <div className="tip">그린에서 핀 위치를 누르세요{pin && <button onClick={() => { const x = { ...pins }; delete x[n]; setPins(x); LS.set('pins.' + room, x); setEditPin(false) }}>중앙으로 되돌리기</button>}</div>}
-        {tab === 'hole' && !editPin && !guideOn && !pick && !pin && <div className="tip small">목표: 그린 중앙 (오늘의 실제 핀 위치 아님)</div>}
-        {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '그린 중앙'} <b>{Math.round(dist(pick, target))}m</b></span><button onClick={() => setPick(null)}>✕</button></div>}
+        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
+        <button className="satbtn" onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '지도' : '위성'}</button>
+        {tab === 'hole' && !guideOn && !pick && !pin && <div className="tip small">깃발 = 그린 중앙 (실제 핀 아님)</div>}
+        {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}
         {note && <div className="tip">{note}</div>}
       </main>
       {tab === 'hole' && <div className="act">
-        <button className="score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>스코어 <b>{my.s}</b> ({rel(my.s - h.par)}) 수정</> : <>{n}번 홀 스코어 입력</>}</button>
-        {n < 18 ? <button className="next" onClick={() => setN(n + 1, true)}>다음 홀 ›</button> : <button className="next" onClick={() => setTab('card')}>라운드 끝</button>}
+        <button className="score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>내 스코어 <b>{my.s}</b> ({rel(my.s - h.par)})</> : <>스코어 입력</>}</button>
       </div>}
       {tab === 'card' && <Card doc={doc} me={me} synced={synced} reset={reset} room={room} onCell={(s, x) => setSheet({ s, n: x })} />}
       <nav>{([['hole', '홀 지도'], ['course', '전체 코스'], ['card', '스코어카드']] as const).map(([t, l]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{l}</button>)}</nav>
@@ -142,14 +136,15 @@ function Sheet({ doc, sel, setSel, setCell, onNext }: { doc: Doc; sel: { s: stri
   const h = holes[sel.n - 1], c = doc.cells[sel.s + '-' + sel.n]
   const set = (x: Partial<Cell>) => setCell(sel.s, sel.n, x)
   const bump = (d: number) => set({ s: c?.s == null ? h.par : Math.max(1, Math.min(20, c.s + d)) })
-  const quick = ([[-2, '이글'], [-1, '버디'], [0, '파'], [1, '보기'], [2, '더블'], [3, '트리플']] as const).filter(([d]) => h.par + d > 0)
+  const [putt, setPutt] = useState(false)
+  const quick = ([[-1, '버디'], [0, '파'], [1, '보기'], [2, '더블']] as const).filter(([d]) => h.par + d > 0)
   return <div className="shade" onClick={() => setSel(null)}><div className="sheet" onClick={(e) => e.stopPropagation()}>
-    <div className="who">{SLOTS.map(([s, d]) => <button key={s} className={s === sel.s ? 'on' : ''} onClick={() => setSel({ ...sel, s })}>{doc.players[s]?.name ?? d}</button>)}</div>
-    <div className="sh"><b>{sel.n}번 홀</b> Par {h.par}</div>
+    <div className="sh"><b>{doc.players[sel.s]?.name ?? SLOTS.find(([x]) => x === sel.s)![1]}</b> · {sel.n}번 홀 Par {h.par}</div>
     <div className="big"><button aria-label="타수 빼기" onClick={() => bump(-1)}>−</button><div>{c?.s ?? '–'}<small>{c?.s != null ? rel(c.s - h.par) : '타수 미입력'}</small></div><button aria-label="타수 더하기" onClick={() => bump(1)}>＋</button></div>
     <div className="quick">{quick.map(([d, l]) => <button key={l} className={c?.s === h.par + d ? 'on' : ''} onClick={() => set({ s: h.par + d })}>{l}<b>{h.par + d}</b></button>)}</div>
-    <div className="putt"><span>퍼팅 (선택)</span>{[0, 1, 2, 3, 4].map((x) => <button key={x} className={c?.p === x ? 'on' : ''} onClick={() => set({ p: c?.p === x ? null : x })}>{x}</button>)}</div>
-    <div className="end"><button onClick={() => set({ s: null, p: null })}>지우기</button>{onNext && <button onClick={onNext}>다음 홀 안내</button>}<button className="primary" onClick={() => setSel(null)}>완료</button></div>
+    {putt || c?.p != null ? <div className="putt"><span>퍼팅</span>{[0, 1, 2, 3, 4].map((x) => <button key={x} className={c?.p === x ? 'on' : ''} onClick={() => set({ p: c?.p === x ? null : x })}>{x}</button>)}</div> : <button className="link" onClick={() => setPutt(true)}>퍼팅도 기록</button>}
+    <div className="end">{onNext ? <button className="primary" onClick={onNext}>다음 홀로</button> : <button className="primary" onClick={() => setSel(null)}>완료</button>}</div>
+    {c?.s != null && <button className="link" onClick={() => set({ s: null, p: null })}>지우기</button>}
   </div></div>
 }
 

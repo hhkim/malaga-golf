@@ -20,3 +20,6 @@ nav{display:flex;border-top:2px solid #333;padding-bottom:env(safe-area-inset-bo
 .dists.rough b{font-size:min(28px,7vw)}.dists.rough .mid b{font-size:min(42px,11vw)}.mk-tee{white-space:nowrap;margin-top:0}
 .mk-tee{z-index:3}
 .note.ok{color:#0c7a35;font-weight:700;margin:4px 0}.note.wait{color:#a35a00;font-weight:700;margin:4px 0}
+.dists{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)}.dists.four{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr)}
+.satbtn{bottom:22px;min-height:44px}.mapbtns{bottom:22px}.mapbtns button{width:auto;height:44px;min-height:44px;padding:0 12px;font-size:15px}.quick{flex-wrap:nowrap}.quick button{flex:1;padding:0 2px}.end .primary{min-height:60px;font-size:20px}
+.link{display:block;margin:0 auto;border:0;background:none;text-decoration:underline;font-size:15px;font-weight:500;min-height:44px}

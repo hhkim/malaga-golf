@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { CLUB, course, holes, xy, ll, bearing, type P } from './geo'
 type Props = {
-  mode: 'hole' | 'course'; hole: number; sat: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; editPin: boolean
+  mode: 'hole' | 'course'; hole: number; sat: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
   guide: { tee: P; path: P[] | null; from: P | null } | null; nextTee: P | null; visible: boolean
   onTap: (p: P) => void; onHole: (n: number) => void; onBearing: (b: number) => void
 }
@@ -11,7 +11,7 @@ const line = (c: P[], k: string): GeoJSON.Feature => ({ type: 'Feature', propert
 const el = (cls: string, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d }
 
 export default function MapView(p: Props) {
-  const box = useRef<HTMLDivElement>(null), map = useRef<maplibregl.Map | null>(null), [ready, setReady] = useState(false), [fail, setFail] = useState(false)
+  const box = useRef<HTMLDivElement>(null), map = useRef<maplibregl.Map | null>(null), [ready, setReady] = useState(false), [fail, setFail] = useState(false), [moved, setMoved] = useState(false)
   const cb = useRef(p); cb.current = p
   const mk = useRef<Record<string, maplibregl.Marker>>({}), labels = useRef<maplibregl.Marker[]>([])
   useEffect(() => {
@@ -50,6 +50,7 @@ export default function MapView(p: Props) {
     map.current = m
     m.on('load', () => setReady(true))
     m.on('click', (e) => cb.current.onTap([e.lngLat.lng, e.lngLat.lat]))
+    for (const ev of ['dragstart', 'zoomstart', 'rotatestart'] as const) m.on(ev, (e: any) => { if (e.originalEvent) setMoved(true) })
     m.on('rotate', () => cb.current.onBearing(m.getBearing()))
     const ro = new ResizeObserver(() => m.resize()); ro.observe(box.current!)
     return () => { ro.disconnect(); m.remove() }
@@ -68,15 +69,15 @@ export default function MapView(p: Props) {
   }
   const refit = () => {
     if (!map.current) return
+    setMoved(false)
     if (p.mode === 'course') return fitPts(holes.flatMap((h) => [...h.line, ...h.green]), 38, [30, 34, 30, 34])
     const h = holes[p.hole - 1]
-    if (p.editPin) return fitPts(h.green, bearing(h.line[0], h.gc), [64, 70, 40, 70])
     if (p.guide) return fitPts([p.guide.tee, ...(p.guide.path ?? []), p.guide.from ?? holes[(p.hole + 16) % 18].gc], bearing(h.line[0], h.gc), [70, 70, 70, 70])
-    fitPts([...h.line, ...h.green, ...h.tees.map((t) => t.c)], bearing(h.line[0], h.gc), [84, 40, 34, 40])
+    fitPts([...h.line, ...h.green, ...h.tees.map((t) => t.c)], bearing(h.line[0], h.gc), [60, 30, 34, 30])
   }
-  useEffect(() => { if (ready && p.visible) { map.current!.resize(); requestAnimationFrame(refit) } }, [ready, p.mode, p.hole, !!p.guide, p.visible, p.editPin])
+  useEffect(() => { if (ready && p.visible) { map.current!.resize(); requestAnimationFrame(refit) } }, [ready, p.mode, p.hole, !!p.guide, p.visible])
   // 화면 크기(바텀시트, 주소창)가 달라져도 홀 전체가 보이게
-  useEffect(() => { if (!ready) return; let t: any; const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(refit, 150) }); ro.observe(box.current!); return () => { clearTimeout(t); ro.disconnect() } }, [ready, p.mode, p.hole, !!p.guide, p.editPin])
+  useEffect(() => { if (!ready) return; let t: any; const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(refit, 150) }); ro.observe(box.current!); return () => { clearTimeout(t); ro.disconnect() } }, [ready, p.mode, p.hole, !!p.guide])
 
   useEffect(() => {
     if (!ready) return
@@ -139,12 +140,7 @@ export default function MapView(p: Props) {
     <div className="map">
       <div ref={box} className="mapbox" data-ready={ready} />
       {fail && <div className="mapfail">이 기기에서 지도를 그릴 수 없습니다. 거리와 스코어는 사용할 수 있습니다.</div>}
-      <div className="mapbtns">
-        <button onClick={() => map.current?.zoomIn()} aria-label="확대">＋</button>
-        <button onClick={() => map.current?.zoomOut()} aria-label="축소">－</button>
-        <button onClick={() => p.me && map.current?.easeTo({ center: p.me, zoom: Math.max(17.5, map.current.getZoom()), duration: 200 })} disabled={!p.me} aria-label="내 위치">◎<small>내 위치</small></button>
-        <button onClick={refit} aria-label="전체 보기">⤢<small>전체</small></button>
-      </div>
+      {moved && <div className="mapbtns"><button onClick={refit}>처음 화면</button></div>}
       <div className="attr">© OpenStreetMap 기여자 · PNOA CC-BY 4.0 scne.es</div>
     </div>
   )
