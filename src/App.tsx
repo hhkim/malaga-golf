@@ -63,7 +63,7 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
   const [tab, setTab] = useState<Tab>('hole'), [n, setN0] = useState<number>(() => LS.get('hole.' + room) ?? 1)
   const [sat, setSat0] = useState<boolean>(LS.get('sat') ?? false), [pins, setPins] = useState<Record<number, P>>(LS.get('pins.' + room) ?? {})
   const [pick, setPick] = useState<P | null>(null), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
-  const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [detail, setDetail] = useState(false), [menu, setMenu] = useState(false)
+  const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [detail, setDetail] = useState(false), [menu, setMenu] = useState(false), [around, setAround] = useState<boolean>(LS.get('around') ?? false)
   const gps = useGps(true), q = quality(gps)
   const tee = doc.players[me]?.tee ?? 1, h = holes[n - 1]
   const setN = (x: number, guide = false) => { setN0(x); LS.set('hole.' + room, x); setPick(null); setGuide(guide); setSkip(0) }
@@ -112,8 +112,9 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
       {tab !== 'card' && gps.err === 'denied' && <div className="denied">위치 권한을 켜 주세요<small>아이폰: 설정 › 개인정보 보호 › 위치 서비스 › Safari<br/>안드로이드: 주소창 왼쪽 아이콘 › 권한</small><button onClick={() => location.reload()}>다시 시도</button></div>}
       {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span><b>{rec}번 홀</b>인가요?</span><button onClick={() => setN(rec)}>이동</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
       <main className={tab === 'card' ? 'hide' : ''}>
-        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
+        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} around={around} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
         <div className={'status ' + q} onClick={gps.retry}>{warn ? <b>{warn}</b> : null}<span>{status}</span></div>
+        {tab === 'hole' && !guideOn && !pick && <button className={'around' + (around ? ' on' : '')} aria-pressed={around} onClick={() => { setAround(!around); LS.set('around', !around) }}>옆 홀</button>}
         {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}
       </main>
       {tab === 'card' && <Card doc={doc} me={me} synced={synced} reset={reset} room={room} onCell={(s, x) => setSheet({ s, n: x })} />}

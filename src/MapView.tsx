@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { holeFeatures, holeMask, CLUB, course, holes, xy, ll, bearing, type P } from './geo'
 type Props = {
-  mode: 'hole' | 'course'; hole: number; sat: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
+  mode: 'hole' | 'course'; hole: number; sat: boolean; around: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
   guide: { tee: P; path: P[] | null; from: P | null } | null; nextTee: P | null; visible: boolean
   onTap: (p: P) => void; onHole: (n: number) => void; onBearing: (b: number) => void
 }
@@ -86,18 +86,18 @@ export default function MapView(p: Props) {
     const m = map.current!
     m.setLayoutProperty('sat', 'visibility', p.sat ? 'visible' : 'none')
     for (const k of ['fairway', 'tee', 'green', 'water_hazard', 'bunker']) m.setPaintProperty(k, 'fill-opacity', p.sat ? 0 : 1)
-    const only = p.mode === 'hole', ids = only ? [...holeFeatures[p.hole - 1], ...(p.guide ? holeFeatures[(p.hole + 16) % 18] : [])] : []
+    const only = p.mode === 'hole' && !p.around, ids = only ? [...holeFeatures[p.hole - 1], ...(p.guide ? holeFeatures[(p.hole + 16) % 18] : [])] : []
     const inHole: any = ['in', ['get', 'i'], ['literal', ids]]
     for (const k of ['fairway', 'tee', 'green', 'water_hazard', 'bunker']) m.setFilter(k, only ? ['all', ['==', ['get', 'k'], k], inHole] : ['==', ['get', 'k'], k])
     m.setFilter('edge', only ? inHole : null)
-    m.setLayoutProperty('paths', 'visibility', only && !p.guide ? 'none' : 'visible')
+    m.setLayoutProperty('paths', 'visibility', p.mode === 'hole' && !p.guide ? 'none' : 'visible')
     ;(m.getSource('mask') as maplibregl.GeoJSONSource).setData(holeMask(holes[p.hole - 1]))
     m.setLayoutProperty('mask', 'visibility', only && p.sat && !p.guide ? 'visible' : 'none')
     m.setPaintProperty('edge', 'line-opacity', p.sat ? 0.9 : 1)
     m.setPaintProperty('lines', 'line-color', p.sat ? '#fff' : '#333')
     m.setFilter('cur', ['==', ['get', 'n'], p.mode === 'course' ? p.hole : -1])
     m.setFilter('lines', p.mode === 'course' ? ['!=', ['get', 'n'], p.hole] : ['==', ['get', 'n'], p.hole])
-  }, [ready, p.sat, p.mode, p.hole, !!p.guide])
+  }, [ready, p.sat, p.around, p.mode, p.hole, !!p.guide])
 
   useEffect(() => {
     if (!ready) return
@@ -129,7 +129,13 @@ export default function MapView(p: Props) {
   useEffect(() => {
     if (!ready) return
     labels.current.forEach((x) => x.remove()); labels.current = []
-    if (p.mode !== 'course') return
+    if (p.mode !== 'course') {
+      if (p.around) for (const h of holes) if (h.n !== p.hole) {
+        const a = xy(h.line[0]), b = xy(h.gc)
+        labels.current.push(new maplibregl.Marker({ element: el('mk-near', String(h.n)) }).setLngLat(ll([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])).addTo(map.current!))
+      }
+      return
+    }
     const used: P[] = [xy(CLUB)]
     for (const h of holes) {
       const a = xy(h.line[0]), b = xy(h.gc), at = (t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
@@ -143,7 +149,7 @@ export default function MapView(p: Props) {
       const t = ll([a[0] + (b[0] - a[0]) * 0.72, a[1] + (b[1] - a[1]) * 0.72])
       labels.current.push(new maplibregl.Marker({ element: ar, rotation: bearing(h.line.at(-2)!, h.gc), rotationAlignment: 'map' }).setLngLat(t).addTo(map.current!))
     }
-  }, [ready, p.mode, p.hole])
+  }, [ready, p.mode, p.hole, p.around])
 
   return (
     <div className="map">
