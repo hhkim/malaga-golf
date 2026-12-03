@@ -108,3 +108,6 @@ export function holeMask(h: Hole): GeoJSON.Feature {
   const hull = [...half(c), ...half([...c].reverse())]; hull.push(hull[0])
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-4.6, 36.55], [-4.3, 36.55], [-4.3, 36.75], [-4.6, 36.75], [-4.6, 36.55]], hull.map(ll).reverse()] } }
 }
+
+/** 색깔별 티 추정 위치: 가장 뒤 티(홀 선 시작점)에서 카드 거리 차이만큼 앞. 실측 좌표가 아님 */
+export const teeSpot = (h: Hole, i: number): P => { const a = h.line[0], b = h.line[1], t = (h.len[0] - h.len[i]) / dist(a, b); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }

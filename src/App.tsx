@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import MapView from './MapView'
 import { holes, dist, greenDist, nextTee, recommend, route, bearing, compass, lineDist, inside, type P } from './geo'
 import { useGps, quality } from './gps'
-import { Sync, empty, merge, newRoom, stamp, type Doc, type Cell } from './sync'
+import { Sync, empty, merge, newRoom, stamp, resetAt, type Doc, type Cell } from './sync'
 
 const TEES = [['흰색', '#fff', '#111'], ['노랑', '#ffe14d', '#111'], ['파랑', '#1f55b5', '#fff'], ['빨강', '#e0362c', '#fff']] as const
 const SLOTS = [['p1', '나'], ['p2', '누나'], ['p3', '엄마']] as const
@@ -45,7 +45,9 @@ function Round({ room }: { room: string }) {
   }, [room])
   if (!me) return <Setup doc={doc} onDone={(slot, name, tee) => { apply({ players: { [slot]: { name, tee, t: stamp(ref.current.players[slot]) } }, cells: {} }, true); LS.set('me.' + room, slot); setMe(slot) }} />
   return <Main room={room} doc={doc} me={me} synced={synced} reset={() => { setMe(null) }}
-    setCell={(slot, n, c) => { const k = slot + '-' + n, old = ref.current.cells[k]; apply({ players: {}, cells: { [k]: { s: old?.s ?? null, p: old?.p ?? null, ...c, t: stamp(old) } } }, true) }} />
+    setCell={(slot, n, c) => { const k = slot + '-' + n, old = ref.current.cells[k]; apply({ players: {}, cells: { [k]: { s: old?.s ?? null, p: old?.p ?? null, ...c, t: stamp(old, ref.current.reset) } } }, true) }}
+    newGame={() => { LS.set('backup.' + room, ref.current.cells); apply({ players: {}, cells: {}, reset: resetAt(ref.current) }, true) }}
+    undo={() => { const b: Record<string, Cell> = LS.get('backup.' + room) ?? {}, cells: Record<string, Cell> = {}; for (const k in b) if (!ref.current.cells[k]) cells[k] = { ...b[k], t: stamp(b[k], ref.current.reset) }; LS.set('backup.' + room, null); apply({ players: {}, cells }, true) }} />
 }
 function Setup({ doc, onDone }: { doc: Doc; onDone: (s: string, n: string, t: number) => void }) {
   const [slot, setSlot] = useState(''), [name, setName] = useState(''), [tee, setTee] = useState(-1)
@@ -59,11 +61,14 @@ function Setup({ doc, onDone }: { doc: Doc; onDone: (s: string, n: string, t: nu
 }
 
 type Tab = 'hole' | 'course' | 'card'
-function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Doc; me: string; synced: boolean; reset: () => void; setCell: (s: string, n: number, c: Partial<Cell>) => void }) {
+function Main({ room, doc, me, synced, reset, setCell, newGame, undo }: { newGame: () => void; undo: () => void; room: string; doc: Doc; me: string; synced: boolean; reset: () => void; setCell: (s: string, n: number, c: Partial<Cell>) => void }) {
   const [tab, setTab] = useState<Tab>('hole'), [n, setN0] = useState<number>(() => LS.get('hole.' + room) ?? 1)
   const [sat, setSat0] = useState<boolean>(LS.get('sat') ?? false), [pins, setPins] = useState<Record<number, P>>(LS.get('pins.' + room) ?? {})
   const [pick, setPick] = useState<P | null>(null), [guideOn, setGuide] = useState(false), [sheet, setSheet] = useState<{ s: string; n: number } | null>(null)
   const [brg, setBrg] = useState(0), [skip, setSkip] = useState(0), [detail, setDetail] = useState(false), [menu, setMenu] = useState(false), [around, setAround] = useState<boolean>(LS.get('around') ?? false)
+  // 누군가 새 경기를 시작하면 이 휴대폰도 1번 홀, 핀은 중앙으로
+  const z = doc.reset ?? 0
+  useEffect(() => { if (z > (LS.get('seen.' + room) ?? 0)) { LS.set('seen.' + room, z); setPins({}); LS.set('pins.' + room, {}); setN0(1); LS.set('hole.' + room, 1); setPick(null); setGuide(false); setSheet(null) } }, [z])
   const gps = useGps(true), q = quality(gps)
   const tee = doc.players[me]?.tee ?? 1, h = holes[n - 1]
   const setN = (x: number, guide = false) => { setN0(x); LS.set('hole.' + room, x); setPick(null); setGuide(guide); setSkip(0) }
@@ -112,12 +117,12 @@ function Main({ room, doc, me, synced, reset, setCell }: { room: string; doc: Do
       {tab !== 'card' && gps.err === 'denied' && <div className="denied">위치 권한을 켜 주세요<small>아이폰: 설정 › 개인정보 보호 › 위치 서비스 › Safari<br/>안드로이드: 주소창 왼쪽 아이콘 › 권한</small><button onClick={() => location.reload()}>다시 시도</button></div>}
       {tab !== 'card' && rec && rec !== n && skip !== rec && <div className="rec"><span><b>{rec}번 홀</b>인가요?</span><button onClick={() => setN(rec)}>이동</button><button className="x" onClick={() => setSkip(rec)}>아니요</button></div>}
       <main className={tab === 'card' ? 'hide' : ''}>
-        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} sat={sat} around={around} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
+        <MapView mode={tab === 'course' ? 'course' : 'hole'} visible={tab !== 'card'} hole={n} tee={tee} sat={sat} around={around} me={pos} acc={gps.fix?.acc ?? 0} target={target} pinSet={!!pin} pick={pick} guide={guide} nextTee={nextTee(nx, tee)} onTap={tap} onHole={(x) => { setN(x); setTab('hole') }} onBearing={setBrg} />
         <div className={'status ' + q} onClick={gps.retry}>{warn ? <b>{warn}</b> : null}<span>{status}</span></div>
         {tab === 'hole' && !guideOn && !pick && <button className={'around' + (around ? ' on' : '')} aria-pressed={around} onClick={() => { setAround(!around); LS.set('around', !around) }}>옆 홀</button>}
         {tab === 'hole' && pick && <div className="tip two"><span>{here ? <>나 → 지점 <b>{show(dist(here, pick))}m</b></> : '내 위치 없음'}</span><span>지점 → {pin ? '핀' : '중앙'} <b>{Math.round(dist(pick, target))}m</b></span>{inside(pick, h.green) && <button onClick={() => setPin(pin ? null : pick)}>{pin ? '핀 지우기' : '핀으로'}</button>}<button aria-label="닫기" onClick={() => setPick(null)}>✕</button></div>}
       </main>
-      {tab === 'card' && <Card doc={doc} me={me} synced={synced} reset={reset} room={room} onCell={(s, x) => setSheet({ s, n: x })} />}
+      {tab === 'card' && <Card doc={doc} me={me} synced={synced} reset={reset} newGame={newGame} undo={undo} room={room} onCell={(s, x) => setSheet({ s, n: x })} />}
       {tab === 'hole' ? <button className="fab left" onClick={() => setMenu(true)}>메뉴</button> : <button className="fab left" onClick={() => setTab('hole')}>‹ 홀 지도</button>}
       {tab === 'hole' && <button className="fab right score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>스코어 <b>{my.s}</b></> : '스코어'}</button>}
       {menu && <div className="shade" onClick={() => setMenu(false)}><div className="sheet menu" onClick={() => setMenu(false)}>
@@ -143,8 +148,9 @@ function Sheet({ doc, sel, setSel, setCell, onNext }: { doc: Doc; sel: { s: stri
   </div></div>
 }
 
-function Card({ doc, me, synced, reset, room, onCell }: { doc: Doc; me: string; synced: boolean; reset: () => void; room: string; onCell: (s: string, n: number) => void }) {
-  const [msg, setMsg] = useState('')
+function Card({ doc, me, synced, reset, room, onCell, newGame, undo }: { newGame: () => void; undo: () => void; doc: Doc; me: string; synced: boolean; reset: () => void; room: string; onCell: (s: string, n: number) => void }) {
+  const [msg, setMsg] = useState(''), [ask, setAsk] = useState(false)
+  const has = Object.values(doc.cells).some((c) => c.s != null || c.p != null), backup = Object.keys(LS.get('backup.' + room) ?? {}).length > 0
   const url = location.href.split('#')[0] + '#r=' + room
   const share = async () => {
     if (navigator.share) { try { await navigator.share({ title: '말라가 골프 스코어', url }) } catch { /* 취소 */ } return }
@@ -160,5 +166,8 @@ function Card({ doc, me, synced, reset, room, onCell }: { doc: Doc; me: string; 
     <table><thead><tr><th>홀</th><td>Par</td>{SLOTS.map(([s, d]) => { const x = sum(s, 0, 18); return <td key={s} className={s === me ? 'mine' : ''}>{doc.players[s]?.name ?? d}<b>{x.c ? rel(x.r) : '–'}</b></td> })}</tr></thead>
       <tbody>{rows(0, 9)}{row('전반', 0, 9, 35)}{rows(9, 18)}{row('후반', 9, 18, 37)}{row('합계', 0, 18, 72)}</tbody></table>
     <button className="plain" onClick={reset}>이름 · 티 바꾸기</button>
+    <button className="plain" disabled={!has} onClick={() => setAsk(true)}>새 경기 시작</button>
+    {backup && <button className="plain" onClick={undo}>지운 점수 되살리기</button>}
+    {ask && <div className="shade" onClick={() => setAsk(false)}><div className="sheet ask" onClick={(e) => e.stopPropagation()}><h2>점수를 모두 지울까요?</h2><p>세 사람 점수가 모든 휴대폰에서 지워집니다.</p><button onClick={() => setAsk(false)}>취소</button><button className="danger" onClick={() => { setAsk(false); newGame() }}>모두 지우고 시작</button></div></div>}
   </div>
 }

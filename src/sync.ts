@@ -3,16 +3,20 @@ import mqtt from 'mqtt'
 // 위치 정보는 절대 포함하지 않는다.
 export type Cell = { s: number | null; p: number | null; t: number }
 export type Player = { name: string; tee: number; t: number }
-export type Doc = { players: Record<string, Player>; cells: Record<string, Cell> }
+export type Doc = { players: Record<string, Player>; cells: Record<string, Cell>; reset?: number }
 export const empty = (): Doc => ({ players: {}, cells: {} })
 const newer = <T extends { t: number }>(a: T | undefined, b: T) => !a || b.t > a.t || (b.t === a.t && JSON.stringify(b) > JSON.stringify(a))
 export function merge(a: Doc, b: Doc): Doc {
   const r: Doc = { players: { ...a.players }, cells: { ...a.cells } }
   for (const k in b.players) if (newer(r.players[k], b.players[k])) r.players[k] = b.players[k]
   for (const k in b.cells) if (newer(r.cells[k], b.cells[k])) r.cells[k] = b.cells[k]
+  // 새 경기 시각 이전 점수는 어느 기기에서 오든 버린다
+  const z = Math.max(a.reset ?? 0, b.reset ?? 0)
+  if (z) { r.reset = z; for (const k in r.cells) if (r.cells[k].t <= z) delete r.cells[k] }
   return r
 }
-export const stamp = (prev?: { t: number }) => Math.max(Date.now(), (prev?.t ?? 0) + 1)
+export const stamp = (prev?: { t: number }, reset = 0) => Math.max(Date.now(), (prev?.t ?? 0) + 1, reset + 1)
+export const resetAt = (d: Doc) => Math.max(Date.now(), (d.reset ?? 0) + 1, ...Object.values(d.cells).map((c) => c.t + 1))
 const valid = (d: any): d is Doc => d && typeof d.players === 'object' && typeof d.cells === 'object'
 export const newRoom = () => b64(crypto.getRandomValues(new Uint8Array(16)))
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

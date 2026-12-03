@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { holeFeatures, holeMask, CLUB, course, holes, xy, ll, bearing, type P } from './geo'
+import { holeFeatures, holeMask, teeSpot, CLUB, course, holes, xy, ll, bearing, type P } from './geo'
 type Props = {
-  mode: 'hole' | 'course'; hole: number; sat: boolean; around: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
+  mode: 'hole' | 'course'; hole: number; tee: number; sat: boolean; around: boolean; me: P | null; acc: number; target: P; pinSet: boolean; pick: P | null; 
   guide: { tee: P; path: P[] | null; from: P | null } | null; nextTee: P | null; visible: boolean
   onTap: (p: P) => void; onHole: (n: number) => void; onBearing: (b: number) => void
 }
@@ -132,7 +132,11 @@ export default function MapView(p: Props) {
     if (!ready) return
     labels.current.forEach((x) => x.remove()); labels.current = []
     if (p.mode !== 'course') {
-      if (!p.guide) for (const t of holes[p.hole - 1].tees) labels.current.push(new maplibregl.Marker({ element: el('mk-teebox', '티'), anchor: 'right', offset: [-12, 0] }).setLngLat(t.c).addTo(map.current!))
+      if (!p.guide) {
+        const h = holes[p.hole - 1]
+        for (const i of [0, 1, 2, 3].filter((x) => x !== p.tee).concat(p.tee)) labels.current.push(new maplibregl.Marker({ element: el('mk-dot c' + i + (i === p.tee ? ' mine' : '')) }).setLngLat(teeSpot(h, i)).addTo(map.current!))
+        labels.current.push(new maplibregl.Marker({ element: el('mk-teebox', ['흰색', '노랑', '파랑', '빨강'][p.tee] + ' 티<small>추정</small>'), anchor: 'right', offset: [-16, 0] }).setLngLat(teeSpot(h, p.tee)).addTo(map.current!))
+      }
       if (p.around) for (const h of holes) if (h.n !== p.hole) {
         const a = xy(h.line[0]), b = xy(h.gc)
         labels.current.push(new maplibregl.Marker({ element: el('mk-near', String(h.n)) }).setLngLat(ll([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])).addTo(map.current!))
@@ -152,7 +156,7 @@ export default function MapView(p: Props) {
       const t = ll([a[0] + (b[0] - a[0]) * 0.72, a[1] + (b[1] - a[1]) * 0.72])
       labels.current.push(new maplibregl.Marker({ element: ar, rotation: bearing(h.line.at(-2)!, h.gc), rotationAlignment: 'map' }).setLngLat(t).addTo(map.current!))
     }
-  }, [ready, p.mode, p.hole, p.around, !!p.guide])
+  }, [ready, p.mode, p.hole, p.around, !!p.guide, p.tee])
 
   return (
     <div className="map">

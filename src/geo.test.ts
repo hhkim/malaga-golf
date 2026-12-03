@@ -15,3 +15,7 @@ test('다음 티 경로', () => { for (let i = 0; i < 17; i++) { const t = nextT
 test('스코어 병합: 순서 무관, 최신 우선, 칸별 독립', () => {
   const a: Doc = { players: {}, cells: { 'p1-1': { s: 5, p: 2, t: 10 }, 'p1-2': { s: 4, p: null, t: 5 } } }, b: Doc = { players: {}, cells: { 'p1-1': { s: 6, p: 2, t: 11 }, 'p2-1': { s: 7, p: null, t: 1 } } }
   expect(merge(a, b)).toEqual(merge(b, a)); expect(merge(a, b).cells['p1-1'].s).toBe(6); expect(Object.keys(merge(merge(empty(), a), b).cells).length).toBe(3) })
+
+test('새 경기: 옛 점수는 나중에 와도 되살아나지 않고 새 점수는 남는다', () => {
+  const old: Doc = { players: {}, cells: { 'p1-1': { s: 5, p: null, t: 100 } } }, z: Doc = { players: {}, cells: {}, reset: 101 }, fresh: Doc = { players: {}, cells: { 'p2-1': { s: 4, p: null, t: 102 } } }
+  const r = merge(merge(old, z), fresh); expect(merge(r, old)).toEqual(r); expect(merge(old, merge(fresh, z))).toEqual(r); expect(Object.keys(r.cells)).toEqual(['p2-1']) })
