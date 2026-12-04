@@ -97,7 +97,7 @@ function Main({ heading, room, doc, me, synced, reset, setCell, newGame, undo }:
   const ageS = gps.fix ? Math.max(0, Math.round((gps.now - gps.fix.at) / 1000)) : 0
   const status = gps.err === 'denied' ? '위치 꺼짐' : gps.err === 'unavailable' && q !== 'good' && q !== 'rough' ? '위치 없음' : !gps.fix ? '위치 찾는 중…'
     : `GPS ±${Math.round(gps.fix.acc)}m${ageS > 10 ? ` · ${ageS}초 전` : ''}`
-  const warn = q === 'bad' ? (ageS > 30 ? '위치 갱신 중' : 'GPS 부정확') : pos && !onCourse ? `코스에서 ${(away / 1000).toFixed(1)}km` : far ? `${n}번 홀에서 멂` : q === 'rough' ? 'GPS 약함' : ''
+  const warn = q === 'bad' ? (ageS > 30 ? '위치 갱신 중' : 'GPS 부정확') : pos && !onCourse ? `코스에서 ${(away / 1000).toFixed(1)}km` : far && tab === 'hole' ? `${n}번 홀 밖` : q === 'rough' ? 'GPS 약함' : ''
   const my = doc.cells[me + '-' + n]
   return (
     <div className="app">
@@ -128,7 +128,7 @@ function Main({ heading, room, doc, me, synced, reset, setCell, newGame, undo }:
       {tab === 'hole' ? <button className="fab left" onClick={() => setMenu(true)}>메뉴</button> : <button className="fab left" onClick={() => setTab('hole')}>‹ 홀 지도</button>}
       {tab === 'hole' && <button className="fab right score" onClick={() => setSheet({ s: me, n })}>{my?.s != null ? <>스코어 <b>{my.s}</b></> : '스코어'}</button>}
       {menu && <div className="shade" onClick={() => setMenu(false)}><div className="sheet menu" onClick={() => setMenu(false)}>
-        <button onClick={() => setTab('course')}>전체 코스</button><button onClick={() => setTab('card')}>스코어카드</button><button onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '단순 지도로 보기' : '위성사진으로 보기'}</button>
+        <button onClick={() => setTab('course')}>전체 코스</button><button onClick={() => setTab('card')}>스코어카드</button><button onClick={() => { setSat0(!sat); LS.set('sat', !sat) }}>{sat ? '단순 지도로 보기' : '위성사진으로 보기'}</button><button className="link">닫기</button>
       </div></div>}
       {sheet && <Sheet doc={doc} sel={sheet} setSel={setSheet} setCell={setCell} onNext={tab === 'hole' && sheet.n === n && n < 18 ? () => { setSheet(null); setN(n + 1, true) } : null} />}
     </div>)
@@ -140,9 +140,9 @@ function Sheet({ doc, sel, setSel, setCell, onNext }: { doc: Doc; sel: { s: stri
   const bump = (d: number) => set({ s: c?.s == null ? h.par : Math.max(1, Math.min(20, c.s + d)) })
   const [putt, setPutt] = useState(false)
   const quick = ([[-1, '버디'], [0, '파'], [1, '보기'], [2, '더블']] as const).filter(([d]) => h.par + d > 0)
-  return <div className="shade" onClick={() => setSel(null)}><div className="sheet" onClick={(e) => e.stopPropagation()}>
+  return <div className="shade" onClick={() => setSel(null)}><div className="sheet" onClick={(e) => e.stopPropagation()}><button className="close" aria-label="닫기" onClick={() => setSel(null)}>✕</button>
     <div className="sh"><b>{doc.players[sel.s]?.name ?? SLOTS.find(([x]) => x === sel.s)![1]}</b> · {sel.n}번 홀 Par {h.par}</div>
-    <div className="big"><button aria-label="타수 빼기" onClick={() => bump(-1)}>−</button><div>{c?.s ?? '–'}<small>{c?.s != null ? rel(c.s - h.par) : ''}</small></div><button aria-label="타수 더하기" onClick={() => bump(1)}>＋</button></div>
+    <div className="big"><button aria-label="타수 빼기" onClick={() => bump(-1)}>−</button><div className={c?.s == null ? 'empty' : ''}>{c?.s ?? h.par}<small>{c?.s != null ? rel(c.s - h.par) : '미입력'}</small></div><button aria-label="타수 더하기" onClick={() => bump(1)}>＋</button></div>
     <div className="quick">{quick.map(([d, l]) => <button key={l} className={c?.s === h.par + d ? 'on' : ''} onClick={() => set({ s: h.par + d })}>{l}<b>{h.par + d}</b></button>)}</div>
     {putt || c?.p != null ? <div className="putt"><span>퍼팅</span>{[0, 1, 2, 3, 4].map((x) => <button key={x} className={c?.p === x ? 'on' : ''} onClick={() => set({ p: c?.p === x ? null : x })}>{x}</button>)}</div> : <button className="link" onClick={() => setPutt(true)}>퍼팅도 기록</button>}
     <div className="end">{onNext ? <button className="primary" onClick={onNext}>다음 홀로</button> : <button className="primary" onClick={() => setSel(null)}>완료</button>}</div>

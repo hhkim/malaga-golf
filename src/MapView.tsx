@@ -73,7 +73,7 @@ export default function MapView(p: Props) {
   const refit = () => {
     if (!map.current) return
     setMoved(false)
-    if (p.mode === 'course') return fitPts(holes.flatMap((h) => [...h.line, ...h.green]), 38, [26, 26, 80, 26])
+    if (p.mode === 'course') return fitPts(holes.flatMap((h) => [...h.line, ...h.green]), 38, [26, 30, 80, 76])
     const h = holes[p.hole - 1]
     if (p.guide) return fitPts([p.guide.tee, ...(p.guide.path ?? []), p.guide.from ?? holes[(p.hole + 16) % 18].gc], bearing(h.line[0], h.gc), [60, 60, 90, 60])
     fitPts([...h.line, ...h.green, ...h.tees.map((t) => t.c)], bearing(h.line[0], h.gc), [56, 24, 66, 24])
@@ -125,7 +125,8 @@ export default function MapView(p: Props) {
     mk.current.pin?.getElement().classList.toggle('set', p.pinSet)
     set('pick', p.mode === 'hole' && !p.guide ? p.pick : null, () => el('mk-pick'))
     set('tee', p.mode === 'hole' && p.guide ? p.guide.tee : null, () => el('mk-tee', '티'))
-    set('next', p.mode === 'course' ? p.nextTee : null, () => el('mk-tee', '다음 티'), 'top')
+    set('next', p.mode === 'course' ? p.nextTee : null, () => el('mk-tee', '다음 티'), 'right')
+    mk.current.next?.setOffset([-12, 0])
     set('club', p.mode === 'course' ? CLUB : null, () => el('mk-club', '골프숍·캐디마스터'))
   }, [ready, p.mode, p.hole, p.me, p.target, p.pinSet, p.pick, p.guide, p.nextTee])
 
@@ -143,7 +144,7 @@ export default function MapView(p: Props) {
       if (!p.guide) {
         const h = holes[p.hole - 1]
         for (const i of [0, 1, 2, 3].filter((x) => x !== p.tee).concat(p.tee)) labels.current.push(new maplibregl.Marker({ element: el('mk-dot c' + i + (i === p.tee ? ' mine' : '')) }).setLngLat(teeSpot(h, i)).addTo(map.current!))
-        labels.current.push(new maplibregl.Marker({ element: el('mk-teebox', ['흰색', '노랑', '파랑', '빨강'][p.tee] + ' 티<small>추정</small>'), anchor: 'right', offset: [-16, 0] }).setLngLat(teeSpot(h, p.tee)).addTo(map.current!))
+        labels.current.push(new maplibregl.Marker({ element: el('mk-teebox', ['흰색', '노랑', '파랑', '빨강'][p.tee] + ' 티<small>(추정)</small>'), anchor: 'right', offset: [-16, 0] }).setLngLat(teeSpot(h, p.tee)).addTo(map.current!))
       }
       if (p.around) for (const h of holes) if (h.n !== p.hole) {
         const a = xy(h.line[0]), b = xy(h.gc)
@@ -155,7 +156,7 @@ export default function MapView(p: Props) {
     for (const h of holes) {
       const a = xy(h.line[0]), b = xy(h.gc), at = (t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
       // 번호가 겹치지 않는 자리를 고른다
-      const best = [0.12, 0.25, 0.35, 0.45, 0.55].map((t) => ({ t, d: Math.min(...used.map((u) => Math.hypot(u[0] - at(t)[0], u[1] - at(t)[1]))) })).sort((x, y) => Math.min(y.d, 130) - Math.min(x.d, 130))[0]
+      const best = [0.25, 0.35, 0.45, 0.55].map((t) => ({ t, d: Math.min(...used.map((u) => Math.hypot(u[0] - at(t)[0], u[1] - at(t)[1]))) })).sort((x, y) => Math.min(y.d, 130) - Math.min(x.d, 130))[0]
       used.push(at(best.t)); const mid = ll(at(best.t))
       const e = el('mk-hole' + (h.n === p.hole ? ' on' : ''), String(h.n)); e.setAttribute('role', 'button'); e.setAttribute('aria-label', h.n + '번 홀로 이동')
       e.addEventListener('click', (ev) => { ev.stopPropagation(); cb.current.onHole(h.n) })
